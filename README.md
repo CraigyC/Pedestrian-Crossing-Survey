@@ -18,8 +18,6 @@ Occupancy app: big buttons you tap at the roadside, results worked out for you.
      **Disabled people**.
    - Tap **VEHICLE** for each vehicle, both directions. If a second person is
      counting vehicles, turn the button off and type their total in afterwards.
-   - Before tapping a person, **Red man** or **Away from crossing** flags them.
-     The flag applies to the next tap only.
    - **Undo last** removes the most recent tap, person or vehicle.
      **End survey** stops early (the hourly rates use the time actually
      surveyed) or discards the survey.
