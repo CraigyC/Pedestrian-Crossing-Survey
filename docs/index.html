@@ -91,13 +91,13 @@ tr.tot td{font-weight:800}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--green2);width:0}
 .msg{font-size:15px;color:var(--mute);text-align:center;min-height:22px}
-#keys{flex:1;display:grid;gap:10px;min-height:0;grid-auto-rows:minmax(64px,1fr)}
+#keys{flex:1 0 auto;display:grid;gap:10px;grid-auto-rows:minmax(min-content,1fr)}
 .dirhead{font-size:13px;font-weight:800;text-align:center;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;align-self:end}
-.key{border:0;color:#fff;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .06s;font:inherit;cursor:pointer;padding:8px;background:linear-gradient(160deg,#159a4a,#066a2c);position:relative}
+.key{border:0;color:#fff;border-radius:18px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;min-height:60px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .06s;font:inherit;cursor:pointer;padding:10px 14px;background:linear-gradient(160deg,#159a4a,#066a2c);position:relative}
 .key.down{transform:scale(.97);filter:brightness(.88)}
-.key .big{font-size:17px;font-weight:800;line-height:1.15;text-align:center;text-wrap:balance;hyphens:none;word-break:normal;overflow-wrap:normal;max-width:100%}
-.key .n{font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-#vehBtn .big{font-size:22px}
+.key .big{font-size:16px;font-weight:800;line-height:1.15;text-align:left;text-wrap:balance;hyphens:none;word-break:normal;overflow-wrap:normal;max-width:100%}
+.key .n{flex:none;font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#vehBtn{justify-content:center;gap:14px}#vehBtn .big{font-size:22px}
 #startKey{flex:1;min-height:300px;border:0;border-radius:28px;color:#fff;font:inherit;background:radial-gradient(circle at 50% 40%,#2fd36b 0,#0a8a3c 55%,#066a2c 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer}
 #startKey .big{font-size:clamp(40px,13vw,60px);font-weight:800;line-height:1}
 #startKey .sub{font-size:18px;font-weight:600}
@@ -459,7 +459,7 @@ function buildKeys(){
   for (const t of surv.taps) counts[t.c][t.d]++;
   k.innerHTML = (ds.length > 1 ? ds.map(d => `<div class="dirhead" style="grid-row:auto">${esc(d)}</div>`).join('') : '') +
     surv.cats.map((c,i) => ds.map((d,j) => `<button class="key" data-c="${i}" data-d="${j}" aria-label="${esc(c)}${d ? ', ' + esc(d) : ''}"><span class="big">${esc(c)}</span><span class="n">${counts[i][j]}</span></button>`).join('')).join('');
-  k.style.gridTemplateRows = ds.length > 1 ? `auto repeat(${surv.cats.length}, minmax(56px,1fr))` : '';
+  k.style.gridTemplateRows = ds.length > 1 ? `auto repeat(${surv.cats.length}, minmax(min-content,1fr))` : '';
   k.querySelectorAll('.key').forEach(el => bindKey(el, () => onTap(+el.dataset.c, +el.dataset.d)));
 }
 function onTap(c, d){
