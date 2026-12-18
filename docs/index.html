@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Pedestrian Crossing Survey</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ped Survey">
+<meta name="theme-color" content="#1d2421">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool at the kerb beside a crossing, one hand, eyes on the people crossing
+   IDEA a pedestrian signal: green man to count, red man to flag, a timed survey on the clock
+   COLOUR signal green #0a8a3c, signal red #c62a1f, amber #f29f05, dark signal-head housing
+   TYPE Overpass (highway lettering) throughout
+   LAYOUT one-screen app; phone first, centred 560px column on wider screens
+   Shares its look with the Saturation Occupancy app. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f2,#111412);--panel:light-dark(#ffffff,#1c201e);--ink:light-dark(#111511,#eef1ec);--mute:light-dark(#5d655d,#9ba59b);--line:light-dark(#d9ddd6,#2e332e);--green:#0a7a36;--green2:light-dark(#0a7a36,#2fa35b);--amber:#f29f05;--red:light-dark(#c62a1f,#ff6b5e);--redbg:#c62a1f;--head:#1d2421}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.screen{min-height:100%;max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:4px 0 0;font-weight:800;overflow-wrap:anywhere}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grow{flex:1}
+label{font-weight:600}
+input[type=text]{font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus{outline:2px solid var(--green2);outline-offset:1px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-weight:600;font-size:15px;border:0;border-radius:8px;padding:8px 4px;background:none;color:var(--ink);min-height:40px}
+.seg button[aria-pressed=true]{background:var(--green2);color:#fff}
+.btn{font:inherit;font-weight:800;font-size:18px;border:0;border-radius:14px;padding:14px 16px;min-height:52px;background:var(--green);color:#fff;cursor:pointer;width:100%}
+.btn:active{filter:brightness(.9)}
+.btn:disabled{opacity:.4}
+.btn.ghost{background:var(--panel);color:var(--ink);border:1.5px solid var(--line)}
+.btn.danger{background:none;color:var(--red);border:2px solid var(--red)}
+.btn.small{font-size:15px;min-height:44px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.mute{color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:0}
+.err{color:var(--red);font-size:14px;margin:6px 0 0}
+.link{background:none;border:0;color:var(--green2);font:inherit;font-weight:800;padding:8px 0;cursor:pointer;text-align:left}
+.x{background:none;border:0;color:var(--red);font:inherit;font-weight:600;padding:8px;cursor:pointer;min-height:44px}
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list .t{font-weight:800;overflow-wrap:anywhere}
+.samp .v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.samp .v small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.samp .d{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+/* setup */
+.cats{display:flex;flex-direction:column;gap:8px}
+.cats .row{flex-wrap:nowrap}
+.cats input{font-size:16px;padding:8px 10px}
+.cats input[data-cat]{flex:1;width:auto}
+.cats input.w{width:72px;flex:none;text-align:right}
+.cats .x{width:40px;flex:none;padding:8px 0;font-size:20px}
+.check{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--green)}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 10px}
+.stat b{display:block;font-size:clamp(22px,6.5vw,30px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute);font-weight:600}
+.stat.wide{grid-column:1/-1}
+.stat.hi{background:var(--green);border-color:var(--green);color:#fff}.stat.hi span{color:#d5f0de}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}
+tr.tot td{font-weight:800}
+/* capture */
+#capture{height:100%;min-height:0;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.count{font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.clock{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;text-align:right}
+.clock.warn{color:var(--amber)}
+.tag{font-size:13px;color:var(--mute);font-weight:600}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green2);width:0}
+.msg{font-size:15px;color:var(--mute);text-align:center;min-height:22px}
+#keys{flex:1;display:grid;gap:10px;min-height:0;grid-auto-rows:minmax(64px,1fr)}
+.dirhead{font-size:13px;font-weight:800;text-align:center;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;align-self:end}
+.key{border:0;color:#fff;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .06s;font:inherit;cursor:pointer;padding:8px;background:linear-gradient(160deg,#159a4a,#066a2c);position:relative}
+.key.down{transform:scale(.97);filter:brightness(.88)}
+.key .big{font-size:clamp(18px,5.5vw,26px);font-weight:800;line-height:1.1;text-align:center;overflow-wrap:anywhere}
+.key .n{font-size:clamp(20px,6vw,28px);font-weight:800;font-variant-numeric:tabular-nums;opacity:.9}
+.flags{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.flag{font:inherit;font-weight:800;font-size:15px;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--ink);touch-action:manipulation}
+.flag[aria-pressed=true]{background:var(--redbg);border-color:var(--redbg);color:#fff}
+.flag.amb[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#1d2421}
+#startKey{flex:1;min-height:300px;border:0;border-radius:28px;color:#fff;font:inherit;background:radial-gradient(circle at 50% 40%,#2fd36b 0,#0a8a3c 55%,#066a2c 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+#startKey .big{font-size:clamp(40px,13vw,60px);font-weight:800;line-height:1}
+#startKey .sub{font-size:18px;font-weight:600}
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:10}
+.sheet{background:var(--panel);border-radius:20px;padding:18px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+.sheet h3{margin:0;font-size:22px}
+.sheet>*{flex-shrink:0}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;z-index:20}
+textarea{width:100%;font:13px/1.4 ui-monospace,monospace;min-height:160px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+</style>
+</head>
+<body>
+<!-- HOME -->
+<section id="home" class="screen">
+  <h1>Pedestrian Crossing Survey</h1>
+  <div class="panel">
+    <h2>New project</h2>
+    <label for="siteName">Site name</label>
+    <input id="siteName" type="text" placeholder="e.g. High St zebra" style="margin-top:6px" autocomplete="off">
+    <p class="err" id="siteErr" hidden></p>
+    <button class="btn" id="create" style="margin-top:12px">Create project</button>
+  </div>
+  <div class="panel">
+    <h2>Saved projects</h2>
+    <ul class="list" id="projList"></ul>
+  </div>
+  <p class="note">Each survey is timed: 1 hour, 30 minutes or 15 minutes. Tap the button for each person as they cross, under the direction they are walking, and VEHICLE for each vehicle (or type in a second counter's vehicle total afterwards). The app works out PV² for the site.</p>
+</section>
+
+<!-- PROJECT -->
+<section id="project" class="screen" hidden>
+  <div class="row"><button class="link" id="projBack">‹ Projects</button></div>
+  <div>
+    <label for="projName" class="tag">Site name</label>
+    <input id="projName" type="text" style="margin-top:4px;font-weight:800;font-size:22px" autocomplete="off">
+  </div>
+  <div class="panel">
+    <h2>Survey length</h2>
+    <div class="seg" id="dur"><button data-v="15">15 min</button><button data-v="30">30 min</button><button data-v="60">1 hour</button></div>
+  </div>
+  <button class="btn" id="newSurvey" style="min-height:64px;font-size:20px">Start a survey</button>
+  <div class="panel">
+    <h2>PV² for this site</h2>
+    <div class="stats" id="stats"></div>
+    <p class="note" id="pvNote" style="margin-top:10px">P is pedestrians per hour (weighted by type), V is two-way vehicles per hour. Each survey is scaled to an hour; P and V are averaged over the busiest four surveyed hours (the four highest PV²), then PV² = P × V².</p>
+  </div>
+  <div class="panel">
+    <h2>Surveys</h2>
+    <ul class="list samp" id="survList"></ul>
+  </div>
+  <div class="grid2">
+    <button class="btn" id="send">Send</button>
+    <button class="btn ghost" id="csv">Download CSV</button>
+  </div>
+  <button class="btn ghost small" id="copy">Copy results</button>
+  <div class="panel">
+    <h2>Pedestrian types</h2>
+    <div class="row tag" style="flex-wrap:nowrap"><span class="grow">Button</span><span style="width:72px">PV² weight</span><span style="width:40px"></span></div>
+    <div class="cats" id="cats"></div>
+    <button class="btn ghost small" id="addCat" style="margin-top:10px">Add a type</button>
+    <p class="note" style="margin-top:10px">Weight 1 for every type gives plain PV². To give a group extra weight, such as 1.5 for older adults, change its number. Changes apply to the next survey; finished surveys keep the types and weights they were counted with.</p>
+  </div>
+  <div class="panel">
+    <h2>Vehicles</h2>
+    <label class="check"><input type="checkbox" id="vehKey"> Show a VEHICLE button while surveying</label>
+    <p class="note">Count two-way vehicles on this phone, or leave this off and type in a second counter's total afterwards: open the survey and enter it under Vehicles.</p>
+  </div>
+  <div class="panel">
+    <h2>Directions</h2>
+    <label class="check"><input type="checkbox" id="useDirs"> Count each direction separately</label>
+    <div class="grid2" id="dirBox" style="margin-top:6px">
+      <div><label for="dir0" class="tag">Direction 1</label><input id="dir0" type="text" style="margin-top:4px" autocomplete="off"></div>
+      <div><label for="dir1" class="tag">Direction 2</label><input id="dir1" type="text" style="margin-top:4px" autocomplete="off"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CAPTURE -->
+<section id="capture" class="screen" hidden>
+  <div class="top">
+    <div><div class="tag" id="capSite">Site</div><div class="count" id="capCount">0</div><div class="tag">people</div></div>
+    <div><div class="tag" style="text-align:right" id="capClockLab">Time left</div><div class="clock" id="capClock">60:00</div></div>
+  </div>
+  <div class="bar"><i id="capBar"></i></div>
+  <button id="startKey" aria-label="Start survey">
+    <span class="big">START</span>
+    <span class="sub" id="startSub">Starts the 1 hour clock</span>
+  </button>
+  <div id="live" hidden style="display:contents">
+    <div class="flags">
+      <button class="flag" id="flagRed" aria-pressed="false">Red man</button>
+      <button class="flag amb" id="flagOut" aria-pressed="false">Away from crossing</button>
+    </div>
+    <div class="msg" id="capMsg">Tap a button for each person</div>
+    <div id="keys"></div>
+    <button class="key" id="vehBtn" style="min-height:64px;background:linear-gradient(160deg,#ffb52e,#e58600);flex-direction:row;gap:14px"><span class="big">VEHICLE</span><span class="n" id="vehN">0</span></button>
+  </div>
+  <div class="grid2">
+    <button class="btn danger small" id="undo">Undo last</button>
+    <button class="btn ghost small" id="endBtn">End survey</button>
+  </div>
+</section>
+
+<div id="modal"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fdt = t => new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const fhm = t => new Date(t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hour12:false});
+const fdate = t => new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const durName = m => m === 60 ? '1 hour' : `${m} min`;
+
+const BIN = 5;                               // minutes per interval in the breakdown
+const MAX_CATS = 8;
+const DEFAULT_CATS = ['Standard pedestrian','Children','Older adults','Disabled people'];
+const DEFAULT_W = [1, 1, 1, 1];               // PV² weight per button (1 = plain PV²)
+const DEFAULT_DIRS = ['Northbound','Southbound'];
+const FLAGS = {red: 'Red man', out: 'Away from crossing'};
+
+let projects = store.get('pcs.projects', []);
+let proj = null;                             // the open project
+let surv = null;                             // survey being recorded (lives in proj.surveys)
+let flag = '';                               // flag for the next tap
+const saveAll = () => store.set('pcs.projects', projects);
+
+function show(id){ for (const s of ['home','project','capture']) $(s).hidden = s !== id; window.scrollTo(0,0); }
+function toast(t){ const d = document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),1500); }
+function buzz(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
+function ask(title, body, buttons, html){
+  const m = $('modal');
+  m.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${html || (body ? `<p class="note">${esc(body)}</p>` : '')}${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+  m.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { m.innerHTML=''; const fn = buttons[+el.dataset.i].fn; fn && fn(); });
+}
+
+/* ---------- counting ----------
+   A survey stores each tap as {t: seconds from start, c: button index, d: direction index, f: flag}.
+   It also keeps a copy of the buttons and directions it was counted with, so editing
+   the project's buttons later doesn't change old results. */
+const dirsOf = s => s.dirs || [''];
+function tally(s){
+  const by = s.cats.map(() => dirsOf(s).map(() => 0));
+  const flags = {red: 0, out: 0};
+  for (const t of s.taps){ by[t.c][t.d]++; if (t.f) flags[t.f]++; }
+  const total = s.taps.length, mins = surveyMins(s), per = mins > 0 ? 60 / mins : 0;
+  const w = s.w || s.cats.map(() => 1);
+  const weighted = by.reduce((a,r,i) => a + r.reduce((x,y)=>x+y,0) * w[i], 0);
+  const veh = vehicles(s);
+  const P = weighted * per, V = veh === null ? null : veh * per;
+  return {by, flags, total, weighted, mins, perHour: total * per, veh, P, V, pv2: V === null ? null : P * V * V};
+}
+// Vehicles: a number typed in afterwards wins; otherwise the vehicle taps made in the app.
+const vehicles = s => s.vehManual ?? (s.vt && s.vt.length ? s.vt.length : null);
+// PV² for the project: rank surveys by PV², take up to the 4 busiest, average their hourly P and V,
+// then PV² = P × V² from those averages (the usual "average of the four busiest hours").
+function projectPV(done){
+  const ts = done.map(tally).filter(t => t.pv2 !== null).sort((a,b) => b.pv2 - a.pv2).slice(0, 4);
+  if (!ts.length) return null;
+  const P = ts.reduce((a,t)=>a+t.P,0)/ts.length, V = ts.reduce((a,t)=>a+t.V,0)/ts.length;
+  return {n: ts.length, P, V, pv2: P*V*V};
+}
+const sci = x => { if (x === null) return '–'; if (x < 1e4) return Math.round(x).toString(); const e = Math.floor(Math.log10(x)); return `${(x/10**e).toFixed(2)} × 10${String(e).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('')}`; };
+const sciPlain = x => x === null ? '' : x.toExponential(3);
+// Minutes actually surveyed: the full length, or less if ended early.
+function surveyMins(s){ const end = s.ended ?? Date.now(); return Math.min(s.duration, (end - s.start) / 60000); }
+function bins(s){
+  const n = Math.ceil(s.duration / BIN);
+  const out = Array.from({length: n}, (_,i) => ({from: i*BIN, by: s.cats.map(() => dirsOf(s).map(() => 0)), total: 0, red: 0, out: 0, veh: 0}));
+  for (const t of s.taps){ const b = out[Math.min(n-1, Math.floor(t.t / 60 / BIN))]; b.by[t.c][t.d]++; b.total++; if (t.f) b[t.f]++; }
+  for (const t of s.vt || []) out[Math.min(n-1, Math.floor(t / 60 / BIN))].veh++;
+  return out;
+}
+const label = s => `${fdate(s.start)}, ${fhm(s.start)}–${fhm(s.start + surveyMins(s)*60000)}`;
+
+/* ---------- home ---------- */
+function renderHome(){
+  projects = store.get('pcs.projects', []);
+  $('projList').innerHTML = projects.length ? projects.map(p => {
+    const n = p.surveys.filter(s => s.ended).length;
+    return `<li><div class="grow"><button class="link t" data-open="${esc(p.id)}">${esc(p.site)}</button><div class="note">${n} survey${n===1?'':'s'} · updated ${esc(fdt(p.updated))}</div></div><button class="x" data-del="${esc(p.id)}">Delete</button></li>`;
+  }).join('') : '<li class="mute">No saved projects yet.</li>';
+  $('projList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openProject(b.dataset.open));
+  $('projList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const p = projects.find(x => x.id === b.dataset.del);
+    ask('Delete project?', `${p.site} and its ${p.surveys.length} surveys will be lost.`, [
+      {label:'Delete', cls:'danger', fn:()=>{ projects = projects.filter(x => x.id !== p.id); saveAll(); renderHome(); }},
+      {label:'Cancel', cls:'ghost'}]);
+  });
+}
+const siteTaken = (name, exceptId) => projects.some(p => p.id !== exceptId && p.site.trim().toLowerCase() === name.trim().toLowerCase());
+$('create').onclick = () => {
+  const name = $('siteName').value.trim();
+  const err = !name ? 'Enter a site name.' : siteTaken(name) ? 'A project with this site name already exists. Open it from the list below.' : '';
+  $('siteErr').textContent = err; $('siteErr').hidden = !err;
+  if (err) return;
+  const p = {id: uid(), site: name, created: Date.now(), updated: Date.now(), duration: 60, cats: [...DEFAULT_CATS], weights: [...DEFAULT_W], vehKey: true, dirs: [...DEFAULT_DIRS], useDirs: true, surveys: []};
+  projects.unshift(p); saveAll(); $('siteName').value = '';
+  openProject(p.id);
+};
+$('siteName').onkeydown = e => { if (e.key === 'Enter') $('create').click(); };
+$('siteName').oninput = () => $('siteErr').hidden = true;
+
+/* ---------- project ---------- */
+function persistProj(){ proj.updated = Date.now(); const i = projects.findIndex(p => p.id === proj.id); if (i >= 0) projects[i] = proj; else projects.unshift(proj); saveAll(); }
+function openProject(id){
+  proj = projects.find(p => p.id === id); if (!proj) return;
+  $('projName').value = proj.site;
+  // A survey left running (page closed or reloaded): carry on if time remains, otherwise close it at its end time.
+  const open = proj.surveys.find(s => !s.ended);
+  if (open){
+    if (Date.now() < open.start + open.duration*60000){ renderProject(); resumeCapture(open); return; }
+    open.ended = open.start + open.duration*60000; persistProj();
+  }
+  renderProject(); show('project');
+}
+$('projName').onchange = () => {
+  const n = $('projName').value.trim();
+  if (!n || siteTaken(n, proj.id)){ toast(!n ? 'Site name needed' : 'Name already used'); $('projName').value = proj.site; return; }
+  proj.site = n; persistProj();
+};
+$('projBack').onclick = () => { renderHome(); show('home'); };
+$('dur').querySelectorAll('button').forEach(b => b.onclick = () => { proj.duration = +b.dataset.v; persistProj(); renderProject(); });
+$('newSurvey').onclick = () => newCapture();
+
+function renderSetup(){
+  $('cats').innerHTML = proj.cats.map((c,i) => `<div class="row"><input type="text" data-cat="${i}" value="${esc(c)}" aria-label="Button ${i+1}" autocomplete="off"><input type="text" inputmode="decimal" class="w" data-w="${i}" value="${proj.weights[i]}" aria-label="PV² weight for ${esc(c)}"><button class="x" data-rm="${i}" aria-label="Remove ${esc(c)}">✕</button></div>`).join('');
+  $('cats').querySelectorAll('[data-w]').forEach(el => el.onchange = () => {
+    const v = parseFloat(el.value); if (!(v >= 0)){ el.value = proj.weights[+el.dataset.w]; return toast('Weight must be a number'); }
+    proj.weights[+el.dataset.w] = v; persistProj();
+  });
+  $('cats').querySelectorAll('[data-cat]').forEach(el => el.onchange = () => {
+    const v = el.value.trim(); if (!v){ el.value = proj.cats[+el.dataset.cat]; return; }
+    proj.cats[+el.dataset.cat] = v; persistProj();
+  });
+  $('cats').querySelectorAll('[data-rm]').forEach(el => el.onclick = () => {
+    if (proj.cats.length <= 1) return toast('Keep at least one button');
+    proj.cats.splice(+el.dataset.rm, 1); proj.weights.splice(+el.dataset.rm, 1); persistProj(); renderSetup();
+  });
+  $('addCat').disabled = proj.cats.length >= MAX_CATS;
+  $('vehKey').checked = proj.vehKey;
+  $('useDirs').checked = proj.useDirs; $('dirBox').hidden = !proj.useDirs;
+  $('dir0').value = proj.dirs[0]; $('dir1').value = proj.dirs[1];
+}
+$('addCat').onclick = () => { if (proj.cats.length < MAX_CATS){ proj.cats.push(`Type ${proj.cats.length+1}`); proj.weights.push(1); persistProj(); renderSetup(); const ins = $('cats').querySelectorAll('input'); ins[ins.length-1].select(); } };
+$('vehKey').onchange = () => { proj.vehKey = $('vehKey').checked; persistProj(); };
+$('useDirs').onchange = () => { proj.useDirs = $('useDirs').checked; persistProj(); renderSetup(); };
+for (const i of [0,1]) $('dir'+i).onchange = () => { const v = $('dir'+i).value.trim(); if (v){ proj.dirs[i] = v; persistProj(); } else $('dir'+i).value = proj.dirs[i]; };
+
+function renderProject(){
+  $('dur').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === proj.duration));
+  $('newSurvey').textContent = `Start a ${durName(proj.duration)} survey`;
+  renderSetup();
+  const done = proj.surveys.filter(s => s.ended);
+  const ts = done.map(tally);
+  const people = ts.reduce((a,t) => a + t.total, 0);
+  const pv = projectPV(done);
+  $('stats').innerHTML = done.length ? [
+    ['PV²', pv ? sci(pv.pv2) : '–', pv ? `busiest ${pv.n} hour${pv.n===1?'':'s'}` : 'needs vehicles', 'hi wide'],
+    ['P', pv ? Math.round(pv.P) : '–', 'peds / hour'],
+    ['V', pv ? Math.round(pv.V) : '–', 'vehicles / hour'],
+    ['People', people, `${done.length} survey${done.length===1?'':'s'}`]
+  ].map(([lab,v,un,k]) => `<div class="stat ${k||''}"><span>${lab}</span><b>${v}</b><span>${un}</span></div>`).join('')
+    : `<p class="note" style="grid-column:1/-1">No surveys yet.</p>`;
+  $('pvNote').hidden = !done.length;
+  const rows = done.map((s,i) => ({s, i, t: ts[i]})).reverse();
+  $('survList').innerHTML = rows.length ? rows.map(({s,i,t}) => `<li>
+      <div class="grow"><button class="link t" data-info="${esc(s.id)}" style="padding:0">Survey ${i+1}</button>
+        <div class="d">${esc(label(s))} · ${durName(s.duration)}${t.mins < s.duration - 0.05 ? ' (ended early)' : ''}</div></div>
+      <div class="v">${t.total}<small>${t.veh === null ? 'no vehicles' : t.veh + ' veh'}</small></div>
+      <button class="x" data-del="${esc(s.id)}" aria-label="Delete survey ${i+1}">Delete</button></li>`).join('')
+    : '<li class="mute">Pick a length and tap “Start a survey”.</li>';
+  $('survList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const idx = done.findIndex(s => s.id === b.dataset.del);
+    ask(`Delete survey ${idx+1}?`, `${label(done[idx])} · ${ts[idx].total} people`, [
+      {label:'Delete', cls:'danger', fn:()=>{ proj.surveys = proj.surveys.filter(s => s.id !== b.dataset.del); persistProj(); renderProject(); }},
+      {label:'Cancel', cls:'ghost'}]);
+  });
+  $('survList').querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
+    const idx = done.findIndex(s => s.id === b.dataset.info);
+    surveySheet(`Survey ${idx+1}`, done[idx], [{label:'Close', cls:'ghost'}]);
+  });
+  $('send').disabled = $('csv').disabled = $('copy').disabled = !done.length;
+}
+
+function surveySheet(title, s, buttons){
+  const t = tally(s), ds = dirsOf(s), multi = ds.length > 1;
+  const head = `<tr><th>Type</th>${multi ? ds.map(d => `<th>${esc(d)}</th>`).join('') : ''}<th>Total</th></tr>`;
+  const body = s.cats.map((c,i) => `<tr><td>${esc(c)}</td>${multi ? t.by[i].map(v => `<td>${v}</td>`).join('') : ''}<td>${t.by[i].reduce((a,b)=>a+b,0)}</td></tr>`).join('');
+  const colTot = ds.map((_,d) => t.by.reduce((a,r) => a + r[d], 0));
+  const foot = `<tr class="tot"><td>Total</td>${multi ? colTot.map(v => `<td>${v}</td>`).join('') : ''}<td>${t.total}</td></tr>`;
+  const bs = bins(s).filter(b => b.from < t.mins);
+  const vb = !!(s.vt && s.vt.length) && s.vehManual == null;   // per-interval vehicles only when tapped in the app
+  const binRows = bs.map(b => `<tr><td>${fhm(s.start + b.from*60000)}</td><td>${b.total}</td>${vb ? `<td>${b.veh}</td>` : ''}<td>${b.red}</td><td>${b.out}</td></tr>`).join('');
+  const html = `<p class="note">${esc(label(s))} · ${durName(s.duration)} survey${t.mins < s.duration - 0.05 ? `, ended after ${t.mins.toFixed(1)} min` : ''}</p>
+    <div class="stats"><div class="stat hi wide"><span>PV²</span><b>${sci(t.pv2)}</b><span>${t.pv2 === null ? 'enter vehicles below' : `P ${Math.round(t.P)} × V ${Math.round(t.V)}²`}</span></div>
+      <div class="stat"><span>People</span><b>${t.total}</b><span>${Math.round(t.perHour)} / hour</span></div>
+      <div class="stat"><span>Vehicles</span><b>${t.veh ?? '–'}</b><span>${t.V === null ? 'not counted' : Math.round(t.V) + ' / hour'}</span></div>
+      <div class="stat"><span>Red man</span><b>${t.flags.red}</b><span>${t.flags.out} away</span></div></div>
+    <div><label for="vehIn" class="tag">Vehicles, both directions, this survey${s.vt && s.vt.length ? ` (${s.vt.length} tapped in the app)` : ''}</label>
+      <div class="row" style="margin-top:4px;flex-wrap:nowrap"><input id="vehIn" type="text" inputmode="numeric" value="${t.veh ?? ''}" placeholder="e.g. 640" autocomplete="off"><button class="btn small" id="vehSave" style="width:auto">Save</button></div></div>
+    <div class="scroll"><table><thead>${head}</thead><tbody>${body}${foot}</tbody></table></div>
+    <h2 style="margin:6px 0 0">Every ${BIN} minutes</h2>
+    <div class="scroll"><table><thead><tr><th>From</th><th>People</th>${vb ? '<th>Vehicles</th>' : ''}<th>Red man</th><th>Away</th></tr></thead><tbody>${binRows}</tbody></table></div>`;
+  ask(title, '', buttons, html);
+  $('vehSave').onclick = () => {
+    const raw = $('vehIn').value.trim(), v = raw === '' ? null : Number(raw);
+    if (raw !== '' && !(Number.isInteger(v) && v >= 0)) return toast('Enter a whole number');
+    // Blank goes back to the app's own vehicle taps, if any.
+    s.vehManual = v; persistProj(); toast('Vehicles saved');
+    if (!surv) renderProject();
+    surveySheet(title, s, buttons);
+  };
+}
+
+/* ---------- capture ---------- */
+let wakeLock = null, clockTimer = null;
+async function keepAwake(){ try{ wakeLock = await navigator.wakeLock?.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if (!$('capture').hidden && document.visibilityState === 'visible'){ keepAwake(); tick(); } });
+
+// Shown before the clock starts: buttons and length are fixed here.
+function newCapture(){
+  surv = {id: uid(), start: null, ended: null, duration: proj.duration, cats: [...proj.cats], w: [...proj.weights], dirs: proj.useDirs ? [...proj.dirs] : null, taps: [], vt: proj.vehKey ? [] : null, vehManual: null};
+  $('startSub').textContent = `Starts the ${durName(surv.duration)} clock`;
+  paintCapture(); show('capture'); keepAwake();
+}
+function resumeCapture(s){ surv = s; paintCapture(); show('capture'); keepAwake(); capMsg('Survey resumed'); }
+function startSurvey(){
+  if (surv.start) return;
+  surv.start = Date.now();
+  proj.surveys.push(surv); persistProj();
+  buzz(40); paintCapture(); capMsg('Tap a button for each person');
+}
+function capMsg(t){ $('capMsg').textContent = t; }
+function paintCapture(){
+  const live = !!surv.start;
+  $('capSite').textContent = proj.site;
+  $('startKey').hidden = live; $('live').hidden = !live;
+  $('undo').disabled = !surv.taps.length && !(surv.vt && surv.vt.length);
+  $('vehBtn').hidden = !surv.vt; $('vehN').textContent = surv.vt ? surv.vt.length : 0;
+  $('endBtn').textContent = live ? 'End survey' : 'Cancel';
+  $('capCount').textContent = surv.taps.length;
+  paintFlags(); buildKeys(); tick();
+  clearInterval(clockTimer);
+  if (live) clockTimer = setInterval(tick, 250);
+}
+function tick(){
+  if (!surv) return;
+  const total = surv.duration * 60, el = surv.start ? (Date.now() - surv.start) / 1000 : 0, left = total - el;
+  $('capClock').textContent = mmss(left);
+  $('capClock').classList.toggle('warn', !!surv.start && left <= 60);
+  $('capBar').style.width = `${Math.min(100, el / total * 100)}%`;
+  if (surv.start && left <= 0) finishSurvey(true);
+}
+function buildKeys(){
+  const ds = dirsOf(surv), k = $('keys');
+  k.style.gridTemplateColumns = `repeat(${ds.length}, minmax(0,1fr))`;
+  const counts = surv.cats.map(() => ds.map(() => 0));
+  for (const t of surv.taps) counts[t.c][t.d]++;
+  k.innerHTML = (ds.length > 1 ? ds.map(d => `<div class="dirhead" style="grid-row:auto">${esc(d)}</div>`).join('') : '') +
+    surv.cats.map((c,i) => ds.map((d,j) => `<button class="key" data-c="${i}" data-d="${j}" aria-label="${esc(c)}${d ? ', ' + esc(d) : ''}"><span class="big">${esc(c)}</span><span class="n">${counts[i][j]}</span></button>`).join('')).join('');
+  k.style.gridTemplateRows = ds.length > 1 ? `auto repeat(${surv.cats.length}, minmax(56px,1fr))` : '';
+  k.querySelectorAll('.key').forEach(el => bindKey(el, () => onTap(+el.dataset.c, +el.dataset.d)));
+}
+function onTap(c, d){
+  if (!surv.start || surv.ended) return;
+  const t = (Date.now() - surv.start) / 1000;
+  if (t > surv.duration * 60) return;
+  const tap = {t: Math.round(t*10)/10, c, d}; if (flag) tap.f = flag;
+  surv.taps.push(tap); persistProj();
+  buzz(flag ? [30,30,30] : 25);
+  const ds = dirsOf(surv);
+  capMsg(`${surv.cats[c]}${ds[d] ? ' · ' + ds[d] : ''}${flag ? ' · ' + FLAGS[flag] : ''}`);
+  flag = ''; paintFlags();
+  $('capCount').textContent = surv.taps.length; $('undo').disabled = false;
+  const key = $('keys').querySelector(`[data-c="${c}"][data-d="${d}"] .n`); if (key) key.textContent = +key.textContent + 1;
+}
+function paintFlags(){ $('flagRed').setAttribute('aria-pressed', flag === 'red'); $('flagOut').setAttribute('aria-pressed', flag === 'out'); }
+$('flagRed').onclick = () => { flag = flag === 'red' ? '' : 'red'; paintFlags(); capMsg(flag ? 'Next tap is flagged: red man' : 'Flag cleared'); };
+$('flagOut').onclick = () => { flag = flag === 'out' ? '' : 'out'; paintFlags(); capMsg(flag ? 'Next tap is flagged: away from crossing' : 'Flag cleared'); };
+$('startKey').onclick = startSurvey;
+$('undo').onclick = () => {
+  // Undo whichever came last: a pedestrian or a vehicle.
+  const lp = surv.taps.length ? surv.taps[surv.taps.length-1].t : -1, lv = surv.vt && surv.vt.length ? surv.vt[surv.vt.length-1] : -1;
+  if (lp < 0 && lv < 0) return;
+  let msg;
+  if (lv > lp){ surv.vt.pop(); msg = 'Undone: vehicle'; }
+  else { const t = surv.taps.pop(); msg = `Undone: ${surv.cats[t.c]}${dirsOf(surv)[t.d] ? ' · ' + dirsOf(surv)[t.d] : ''}`; }
+  persistProj(); buzz(80); paintCapture(); capMsg(msg);
+};
+bindKey($('vehBtn'), () => {
+  if (!surv.start || surv.ended || !surv.vt) return;
+  const t = (Date.now() - surv.start) / 1000; if (t > surv.duration * 60) return;
+  surv.vt.push(Math.round(t*10)/10); persistProj(); buzz(15);
+  $('vehN').textContent = surv.vt.length; $('undo').disabled = false;
+});
+$('endBtn').onclick = () => {
+  if (!surv.start) return leaveCapture();
+  const left = surv.duration * 60 - (Date.now() - surv.start) / 1000;
+  ask('End the survey now?', `${mmss(left)} left. The ${surv.taps.length} people counted so far are kept, and the rate per hour uses the time surveyed.`, [
+    {label:'End and save', cls:'danger', fn:()=>finishSurvey(false)},
+    {label:'Discard this survey', cls:'ghost', fn:()=>ask('Discard this survey?', `${surv.taps.length} people counted will be lost.`, [
+      {label:'Discard', cls:'danger', fn:()=>{ proj.surveys = proj.surveys.filter(s => s.id !== surv.id); persistProj(); leaveCapture(); }},
+      {label:'Keep counting', cls:'ghost'}])},
+    {label:'Keep counting', cls:'ghost'}]);
+};
+function finishSurvey(timeUp){
+  if (!surv || surv.ended) return;
+  clearInterval(clockTimer);
+  surv.ended = timeUp ? surv.start + surv.duration*60000 : Date.now();
+  persistProj(); buzz([200,100,200]);
+  const s = surv, done = proj.surveys.filter(x => x.ended);
+  $('modal').innerHTML = '';
+  surveySheet(`${timeUp ? 'Time up' : 'Survey ended'} · survey ${done.length} saved`, s, [{label:'Done', fn: leaveCapture}]);
+}
+function leaveCapture(){
+  clearInterval(clockTimer); surv = null; flag = '';
+  try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock = null;
+  renderProject(); show('project');
+}
+function bindKey(el, fn){
+  // Fire on touch-down, not release, so fast taps all count.
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('down'); fn(); });
+  for (const ev of ['pointerup','pointercancel','pointerleave']) el.addEventListener(ev, () => el.classList.remove('down'));
+  el.addEventListener('click', e => { if (e.detail === 0) fn(); }); // keyboard / assistive activation
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+/* ---------- export ---------- */
+function summary(){
+  const done = proj.surveys.filter(s => s.ended);
+  const pv = projectPV(done);
+  const L = [`${proj.site} — pedestrian crossing survey`, `Exported ${fdt(Date.now())}`, '',
+    pv ? `PV² = ${sciPlain(pv.pv2)} (P ${Math.round(pv.P)} peds/h × V ${Math.round(pv.V)} veh/h squared, average of the busiest ${pv.n} surveyed hour${pv.n===1?'':'s'})` : 'PV²: no vehicle counts entered yet', ''];
+  done.forEach((s,i) => {
+    const t = tally(s), ds = dirsOf(s);
+    L.push(`Survey ${i+1}: ${label(s)} (${durName(s.duration)}${t.mins < s.duration - 0.05 ? `, ended after ${t.mins.toFixed(1)} min` : ''})`);
+    L.push(`  ${t.total} people, ${Math.round(t.perHour)} per hour · vehicles ${t.veh ?? 'not counted'} · PV² ${t.pv2 === null ? '–' : sciPlain(t.pv2)}`);
+    L.push(`  Red man ${t.flags.red} · away from crossing ${t.flags.out}`);
+    s.cats.forEach((c,ci) => L.push(`  ${c}: ${t.by[ci].reduce((a,b)=>a+b,0)}${ds.length > 1 ? ' (' + ds.map((d,di) => `${d} ${t.by[ci][di]}`).join(', ') + ')' : ''}`));
+    L.push('');
+  });
+  return L.join('\n');
+}
+function csv(){
+  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g,'""')}"` : v;
+  const done = proj.surveys.filter(s => s.ended);
+  const pv = projectPV(done);
+  const rows = [['Site', proj.site], ['Exported', fdt(Date.now())],
+    ['PV² (busiest hours)', pv ? sciPlain(pv.pv2) : ''], ['P (weighted peds/h)', pv ? pv.P.toFixed(1) : ''], ['V (veh/h)', pv ? pv.V.toFixed(1) : ''], ['Hours averaged', pv ? pv.n : 0], [],
+    ['Survey','Date','Start','End','Length (min)','Minutes surveyed','People','Weighted people','Vehicles','P (per hour)','V (per hour)','PV²','Red man','Away from crossing']];
+  done.forEach((s,i) => { const t = tally(s);
+    rows.push([i+1, fdate(s.start), fhm(s.start), fhm(s.start + t.mins*60000), s.duration, t.mins.toFixed(1), t.total, +t.weighted.toFixed(2), t.veh ?? '', t.P.toFixed(1), t.V === null ? '' : t.V.toFixed(1), sciPlain(t.pv2), t.flags.red, t.flags.out]); });
+  rows.push([], ['Survey','Type','PV² weight','Direction','Count']);
+  done.forEach((s,i) => { const t = tally(s); s.cats.forEach((c,ci) => dirsOf(s).forEach((d,di) => rows.push([i+1, c, (s.w || [])[ci] ?? 1, d || 'Both', t.by[ci][di]]))); });
+  rows.push([], [`Survey`,`Interval start`,`Interval end`,'People','Vehicles (tapped)','Red man','Away from crossing']);
+  done.forEach((s,i) => bins(s).filter(b => b.from < surveyMins(s)).forEach(b => rows.push([i+1, fhm(s.start + b.from*60000), fhm(s.start + Math.min(b.from + BIN, surveyMins(s))*60000), b.total, s.vt ? b.veh : '', b.red, b.out])));
+  rows.push([], ['Survey','Time','Seconds from start','Type','Direction','Flag']);
+  done.forEach((s,i) => s.taps.forEach(t => rows.push([i+1, new Date(s.start + t.t*1000).toLocaleTimeString(undefined,{hour12:false}), t.t.toFixed(1), s.cats[t.c], dirsOf(s)[t.d] || '', t.f ? FLAGS[t.f] : ''])));
+  return rows.map(r => r.map(c => q(String(c))).join(',')).join('\n') + '\n';
+}
+const fileName = () => (proj.site.replace(/[\/\\?%*|"<>:]/g,'-').trim() || 'Pedestrian survey') + '.csv';
+$('send').onclick = async () => {
+  const file = new File([csv()], fileName(), {type:'text/csv'});
+  try{
+    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({title: proj.site, text: summary(), files:[file]}); return; }
+    if (navigator.share) { await navigator.share({title: proj.site, text: summary()}); return; }
+  }catch(e){ if (e.name === 'AbortError') return; }
+  showText();
+};
+function showText(){
+  $('modal').innerHTML = `<div class="scrim"><div class="sheet"><h3>Results</h3><p class="note">Sharing isn't available here. Copy this text into an email or message.</p><textarea readonly id="txt"></textarea><button class="btn" id="mCopy">Copy</button><button class="btn ghost" id="mClose">Close</button></div></div>`;
+  $('txt').value = summary();
+  $('mCopy').onclick = copy; $('mClose').onclick = () => $('modal').innerHTML = '';
+}
+async function copy(){ try{ await navigator.clipboard.writeText(summary()); toast('Copied'); }catch(e){ showText(); } }
+$('copy').onclick = copy;
+$('csv').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv()], {type:'text/csv'})); a.download = fileName();
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+
+/* ---------- boot ---------- */
+renderHome();
+// Reopen a survey that was still running when the page was closed.
+const running = projects.find(p => p.surveys.some(s => !s.ended));
+if (running) openProject(running.id);
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.includes('claudeusercontent')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+}
+</script>
+</body>
+</html>
